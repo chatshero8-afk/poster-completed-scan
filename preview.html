@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Poster Tailor — Production Scanner</title>
+<link rel="manifest" href="manifest.json">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  :root{--green:#1D9E75;--green-bg:#e6f7ef;--green-dark:#085041;--red:#E24B4A;--red-bg:#FCEBEB;--amber:#EF9F27;--amber-bg:#FAEEDA;--amber-dark:#854F0B;--bg:#f3f2ed;--card:#fff;--text:#1a1a1a;--text2:#888;--border:#e5e5e0;--radius:14px;--wa-green:#25D366}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  .topbar{background:#1a1a1a;color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:20}
+  .tlogo{width:32px;height:32px;background:var(--green);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:16px}
+  .topbar h1{font-size:14px;font-weight:600}.topbar p{font-size:10px;color:#999;margin-top:1px}
+  .warm-dot{width:8px;height:8px;border-radius:50%;margin-left:auto;flex-shrink:0}
+  .warm-dot.cold{background:#EF9F27;animation:blink 1s infinite}.warm-dot.warm{background:#1D9E75}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+  .tabs{display:flex;background:var(--card);border-bottom:1px solid var(--border);position:sticky;top:56px;z-index:19}
+  .tab{flex:1;text-align:center;padding:10px 0;font-size:13px;font-weight:600;color:var(--text2);cursor:pointer;border-bottom:2.5px solid transparent}
+  .tab.active{color:var(--green);border-color:var(--green)}
+  .page{display:none;padding:14px;max-width:500px;margin:0 auto}.page.active{display:block}
+  #page-scanner{padding-bottom:100px}
+  .scan-area{background:var(--card);border-radius:var(--radius);padding:14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .scan-title{font-size:12px;font-weight:700;color:var(--text2);margin-bottom:8px}
+  .scan-row{display:flex;gap:6px}
+  .scan-row input{flex:1;padding:12px;border:2px solid var(--border);border-radius:var(--radius);font-size:16px;font-weight:700;background:var(--bg);outline:none;text-align:center;letter-spacing:2px}
+  .scan-row input:focus{border-color:var(--green);background:#fff}
+  .sbtn{padding:12px 16px;border-radius:var(--radius);border:none;background:var(--green);color:white;font-size:14px;font-weight:700;cursor:pointer}
+  .scan-hint{font-size:10px;color:var(--text2);text-align:center;margin-top:6px}
+  .cam-toggle{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:8px;padding:7px;border-radius:8px;border:1px solid var(--border);background:var(--bg);cursor:pointer;font-size:11px;font-weight:600;color:var(--text2)}
+  .cam-toggle.active{border-color:var(--green);background:var(--green-bg);color:var(--green-dark)}
+  #camera-wrap{display:none;margin-bottom:10px;border-radius:var(--radius);overflow:hidden}
+  #camera-wrap.open{display:block}
+  #scanner-box{width:100%;border-radius:var(--radius);overflow:hidden;background:#111;min-height:160px}
+  #scanner-box video{width:100%!important}
+  .sbar{border-radius:var(--radius);padding:12px 14px;margin-bottom:10px;display:none;align-items:center;gap:10px;animation:slideD .25s ease-out}
+  .sbar.show{display:flex}.sbar.success{background:var(--green);color:white}.sbar.error{background:var(--red-bg);border:1.5px solid var(--red);color:#791F1F}.sbar.loading{background:var(--card);border:1.5px solid var(--border)}
+  .sbar .icon{font-size:22px;flex-shrink:0}.sbar .msg{font-size:13px;font-weight:600}.sbar .sub{font-size:11px;opacity:.85;margin-top:1px}
+  @keyframes slideD{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+  .spinner{display:inline-block;width:16px;height:16px;border:2px solid #ddd;border-top-color:var(--green);border-radius:50%;animation:spin .5s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .label{font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin:14px 0 6px}
+  .ocard{background:var(--card);border-radius:var(--radius);padding:12px;margin-bottom:6px;display:flex;align-items:flex-start;gap:10px;border:1.5px solid var(--green);box-shadow:0 1px 2px rgba(0,0,0,.04);position:relative;animation:slideD .25s ease-out}
+  .ocard .info{flex:1;min-width:0}.ocard .name{font-size:14px;font-weight:700;color:var(--green-dark)}.ocard .meta{font-size:11px;color:var(--text2);margin-top:3px;line-height:1.5}
+  .rcol{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+  .payment{font-size:10px;font-weight:700;padding:3px 10px;border-radius:16px;white-space:nowrap}
+  .payment.paid{background:var(--green-bg);color:var(--green-dark)}.payment.balance{background:var(--amber-bg);color:var(--amber-dark)}.payment.redo{background:#E8E4F0;color:#5B4A8A}.payment.manual{background:var(--red-bg);color:#791F1F}
+  .rmbtn{background:none;border:none;color:#ccc;font-size:16px;cursor:pointer;padding:1px 4px}.rmbtn:hover{color:var(--red)}
+  .onum{position:absolute;top:-6px;left:-6px;background:var(--green);color:white;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700}
+  .photo-sec{display:none}.photo-sec.show{display:block}
+  .pzone{background:var(--card);border:2px dashed var(--border);border-radius:var(--radius);padding:16px;text-align:center;cursor:pointer}
+  .pzone:active{background:var(--bg);border-color:var(--green)}
+  .pzone strong{font-size:13px;display:block;margin-top:4px}.pzone p{font-size:11px;color:var(--text2);margin-top:2px}
+  .pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+  .pitem{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden}.pitem img{width:100%;height:100%;object-fit:cover}
+  .pitem .del{position:absolute;top:2px;right:2px;background:rgba(0,0,0,.6);color:white;border:none;border-radius:50%;width:18px;height:18px;font-size:10px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  #file-input,#file-input2{display:none}
+  .cu-sec{margin-top:12px;padding:12px;border:2px solid #f5b400;border-radius:12px;background:#fffbea}
+  .cu-hint{margin:4px 0 10px;font-size:13px;line-height:1.5;color:#5c4a00}
+  .cu-zone{border-color:#f5b400}
+  .share-btn.cu-wait{background:#f5b400!important;color:#3a2a00!important}
+  .cu-modal{display:none;position:fixed;inset:0;background:rgba(17,19,24,.55);z-index:1000;align-items:flex-end}
+  .cu-modal.open{display:flex}
+  .cu-sheet{width:100%;max-width:520px;margin:0 auto;background:#fff;border-radius:18px 18px 0 0;padding:20px 18px 26px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box;color:#16181d}
+  .cu-head{display:flex;gap:12px;align-items:flex-start}
+  .cu-icon{width:40px;height:40px;border-radius:50%;background:#fef3c7;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:20px}
+  .cu-title{font-weight:800;font-size:17px}
+  .cu-sub{font-size:13px;color:#5b6270;margin-top:2px;line-height:1.45}
+  .cu-list{display:flex;flex-direction:column;gap:8px;background:#f6f7f9;border-radius:12px;padding:12px;font-size:14px}
+  .cu-list div{display:flex;justify-content:space-between;gap:8px}
+  .cu-list b.ok{color:#1e6b34}.cu-list b.bad{color:#8a1c1c}
+  .cu-go{min-height:48px;border:0;border-radius:12px;background:#16181d;color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+  .cu-anyway{min-height:40px;border:0;background:none;color:#8a1c1c;font-weight:600;font-size:13px;cursor:pointer}
+  .pz-row{display:flex;gap:8px}.pz-row .pzone{flex:1}.pz-gal{flex:0 0 34%!important}
+  .cu-samples{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}
+  .cu-samples figure{margin:0;background:#fff;border:2px solid #2e9e5b;border-radius:10px;overflow:hidden}
+  .cu-samples img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+  .cu-samples figcaption{font-size:11px;font-weight:700;color:#1e6b34;padding:5px 6px;line-height:1.3}
+  .pitem .tag{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);color:#fff;font-size:9px;font-weight:700;text-align:center;padding:2px 0}
+  /* in-page camera: many photos in a row, square for posting arts */
+  .cam{display:none;position:fixed;inset:0;z-index:1100;background:#000;flex-direction:column;color:#fff}
+  .cam.open{display:flex}
+  .cam-top{padding:12px 14px;display:flex;gap:10px;align-items:center;min-height:64px;box-sizing:border-box}
+  .cam-top img{width:52px;height:52px;border-radius:8px;border:2px solid #f5b400;object-fit:cover;flex-shrink:0}
+  .cam-step{font-size:14px;font-weight:800;line-height:1.3}.cam-step small{display:block;font-weight:500;font-size:12px;color:#ddd}
+  .cam-view{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:0}
+  .cam-box{position:relative;width:100%;height:100%}
+  .cam.sq .cam-box{width:min(100%,calc(100vh - 230px));height:auto;aspect-ratio:1;outline:3px solid #f5b400;outline-offset:-3px}
+  .cam-box video{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+  .cam.sq .cam-box video{object-fit:cover}
+  .cam-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+  .cam-bot{padding:12px 14px 22px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .cam-thumbs{flex:1;display:flex;gap:4px;overflow:hidden;min-width:0}.cam-thumbs img{width:40px;height:40px;object-fit:cover;border-radius:6px;border:1px solid #555}
+  .cam-shot{width:70px;height:70px;border-radius:50%;border:5px solid #fff;background:#f5b400;flex-shrink:0;cursor:pointer}
+  .cam:not(.sq) .cam-shot{background:#fff;border-color:#bbb}
+  .cam-shot:active{transform:scale(.92)}
+  .cam-done{flex:1;text-align:right}.cam-done button{background:#1D9E75;color:#fff;border:0;border-radius:10px;padding:11px 16px;font-weight:800;font-size:14px;cursor:pointer}
+  .post-tag{display:inline-block;margin:3px 0 4px;padding:2px 8px;border-radius:999px;background:#f5b400;color:#3a2a00;font-size:11px;font-weight:800;letter-spacing:.2px}
+  .mprev{background:var(--bg);border-radius:8px;padding:10px;margin-top:10px;font-size:11px;white-space:pre-wrap;line-height:1.5;font-family:monospace;display:none}.mprev.show{display:block}
+  .empty{text-align:center;padding:24px 16px;color:var(--text2);font-size:12px}.empty-icon{font-size:32px;display:block;margin-bottom:8px;opacity:.4}
+  .bottom-bar{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--border);padding:10px 14px 18px;z-index:20}
+  .bottom-inner{max-width:500px;margin:0 auto}
+  .share-btn{width:100%;padding:14px;border-radius:var(--radius);border:none;background:var(--wa-green);color:white;font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+  .share-btn:disabled{background:#ddd;color:#aaa;cursor:not-allowed}.share-btn:not(:disabled):active{transform:scale(.97)}
+  .share-hint{font-size:10px;color:var(--text2);text-align:center;margin-top:4px}
+  .toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:var(--green-dark);color:white;padding:10px 20px;border-radius:20px;font-size:13px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;z-index:99;white-space:nowrap}.toast.show{opacity:1}
+  .fbar{background:var(--card);border-radius:var(--radius);padding:12px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .frow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px}
+  .frow label{font-weight:600;color:var(--text2)}.frow input[type="date"]{padding:6px 8px;border:1.5px solid var(--border);border-radius:8px;font-size:12px;background:var(--bg)}
+  .fb{padding:6px 12px;border-radius:8px;border:1.5px solid var(--border);background:var(--card);font-size:11px;font-weight:600;cursor:pointer}
+  .fb.primary{background:var(--green);color:white;border-color:var(--green)}
+  .qbs{display:flex;gap:4px;margin-top:8px}
+  .qb{padding:4px 10px;border-radius:14px;border:1px solid var(--border);background:var(--bg);font-size:10px;font-weight:600;color:var(--text2);cursor:pointer}
+  .qb:hover,.qb.active{background:var(--green-bg);border-color:var(--green);color:var(--green-dark)}
+  .hdate{font-size:12px;font-weight:700;padding:8px 0 4px;border-bottom:2px solid var(--green);margin:12px 0 6px;display:flex;justify-content:space-between}
+  .hrow{background:var(--card);border-radius:8px;padding:8px 10px;margin-bottom:4px;font-size:11px;border-left:3px solid var(--border);box-shadow:0 1px 2px rgba(0,0,0,.03)}
+  .hrow.notified{border-left-color:var(--green)}.hrow.not-notified{border-left-color:var(--amber)}
+  .hrow .hr-top{display:flex;justify-content:space-between;align-items:center}
+  .hrow .hr-name{font-weight:700;font-size:12px}.hrow .hr-time{font-size:10px;color:var(--text2)}
+  .hrow .hr-meta{font-size:10px;color:var(--text2);margin-top:2px;line-height:1.4}.hrow .hr-meta a{color:var(--green-dark);font-weight:600;text-decoration:none}
+  .hrow .hr-bot{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+  .nbtn{padding:3px 8px;border-radius:10px;font-size:9px;font-weight:700;cursor:pointer;border:1px solid;white-space:nowrap}
+  .nbtn.ny{background:var(--amber-bg);border-color:var(--amber);color:var(--amber-dark)}.nbtn.dn{background:var(--green-bg);border-color:var(--green);color:var(--green-dark)}
+  .dbtn{background:none;border:none;color:#ccc;font-size:13px;cursor:pointer;padding:0 2px}.dbtn:hover{color:var(--red)}
+  .badge2{font-size:9px;font-weight:700;padding:2px 7px;border-radius:10px;white-space:nowrap}
+  .badge2.paid{background:var(--green-bg);color:var(--green-dark)}.badge2.bal{background:var(--amber-bg);color:var(--amber-dark)}
+  .hmsg{text-align:center;padding:20px;font-size:12px;color:var(--text2)}
+  .src-tag{font-size:9px;font-weight:700;padding:2px 6px;border-radius:8px;background:#E8E4F0;color:#5B4A8A;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="tlogo">🖼️</div><div><h1>PT Production Scanner</h1><p>Scan · Photo · Share</p></div><div class="warm-dot cold" id="warm-dot"></div></div>
+<div class="tabs"><div class="tab active" onclick="switchTab('scanner')">📷 Scanner</div><div class="tab" onclick="switchTab('history')">📋 History</div></div>
+
+<!-- SCANNER -->
+<div class="page active" id="page-scanner">
+  <div class="scan-area"><div class="scan-title">📦 SCAN OR ENTER ORDER ID</div><div class="scan-row"><input type="text" id="order-input" placeholder="Scan here..." inputmode="numeric" autocomplete="off"><button class="sbtn" onclick="doLookup()">Search</button></div><div class="scan-hint">Barcode scanner auto-detects · or type + Search</div><div class="cam-toggle" id="cam-toggle" onclick="toggleCam()">📷 <span id="cam-label">Camera Scanner</span></div></div>
+  <div id="camera-wrap"><div id="scanner-box"></div></div>
+  <div class="sbar loading" id="sl"><span class="spinner"></span><div><div class="msg">Looking up...</div></div></div>
+  <div class="sbar success" id="ss"><div class="icon">✅</div><div><div class="msg" id="sn"></div><div class="sub" id="sd"></div></div></div>
+  <div class="sbar error" id="se"><div class="icon">❌</div><div><div class="msg" id="em"></div></div></div>
+  <div id="osec" style="display:none">
+    <div class="label">📋 SCANNED (<span id="oc">0</span>)</div><div id="olist"></div>
+    <div class="photo-sec show" id="psec"><div class="label">📷 PHOTOS</div><div class="pz-row"><div class="pzone" onclick="openCam(false)"><div style="font-size:28px">📸</div><strong>Take photos</strong><p>Take as many as you need</p></div><div class="pzone pz-gal" onclick="document.getElementById('file-input').click()"><div style="font-size:28px">🖼️</div><strong>Gallery</strong><p>Choose photos</p></div></div><div class="pgrid" id="pgrid"></div></div>
+    <div class="photo-sec cu-sec" id="csec"><div class="label">⭐ PHOTOS FOR POSTING (<span id="cc">0</span>/4)</div><p class="cu-hint">This art was picked for posting. Take <b>1 photo of the whole art + 3 close-ups</b>, all <b>square</b>. The camera stays open, so take them one after another.</p>
+      <div class="cu-samples"><figure><img src="samples/whole-art.jpg" alt="Correct whole-art photo"><figcaption>✓ 1. Whole art: all of it inside the square, straight on</figcaption></figure><figure><img src="samples/close-up.jpg" alt="Correct close-up photo"><figcaption>✓ 2-4. Close-ups: diamonds fill the square, sharp, sparkling</figcaption></figure></div>
+      <div class="pz-row"><div class="pzone cu-zone" onclick="openCam(true)"><div style="font-size:28px">📸</div><strong>Take posting photos</strong><p>Square camera · 4 photos</p></div><div class="pzone cu-zone pz-gal" onclick="document.getElementById('file-input2').click()"><div style="font-size:28px">🖼️</div><strong>Gallery</strong><p>Cut to square</p></div></div><div class="pgrid" id="cgrid"></div></div>
+    <div class="label">💬 PREVIEW</div><div class="mprev show" id="mprev"></div>
+  </div>
+  <div id="emp" class="empty"><span class="empty-icon">📦</span>Scan barcode or enter Order ID</div>
+</div>
+
+<!-- HISTORY -->
+<div class="page" id="page-history">
+  <div class="fbar"><div class="frow"><label>From</label><input type="date" id="hf"><span style="color:var(--text2)">→</span><label>To</label><input type="date" id="ht"><button class="fb primary" onclick="loadH()">Load</button></div><div class="qbs"><button class="qb active" onclick="sR(14,this)">14d</button><button class="qb" onclick="sR(7,this)">7d</button><button class="qb" onclick="sR(30,this)">30d</button><button class="qb" onclick="sRT(this)">Today</button></div></div>
+  <div id="hcon"></div>
+  <div id="hemp" class="empty"><span class="empty-icon">📋</span>Select date range + Load</div>
+</div>
+
+<input type="file" id="file-input" accept="image/*" multiple>
+<input type="file" id="file-input2" accept="image/*" multiple>
+<!-- In-page camera: stays open for many photos; square for posting arts (owner, 1 Dec 2026) -->
+<div class="cam" id="cam" role="dialog" aria-label="Camera">
+  <div class="cam-top"><img id="cam-sample" alt="" style="display:none"><div class="cam-step" id="cam-step"></div></div>
+  <div class="cam-view"><div class="cam-box"><video id="cam-video" playsinline muted autoplay></video><div class="cam-flash" id="cam-flash"></div></div></div>
+  <div class="cam-bot"><div class="cam-thumbs" id="cam-thumbs"></div><button class="cam-shot" id="cam-shot" aria-label="Take photo" onclick="camShot()"></button><div class="cam-done"><button onclick="closeCam()">Done</button></div></div>
+</div>
+<div class="bottom-bar" id="bbar"><div class="bottom-inner"><button class="share-btn" id="sbtn2" disabled onclick="doShare()">💬 Share to WhatsApp</button><div class="share-hint" id="shint">Scan an order to start</div></div></div>
+<div class="toast" id="toast"></div>
+<!-- Photos missing for a posting art (owner approved the sample, 17 Nov 2026) -->
+<div class="cu-modal" id="cu-modal" role="dialog" aria-label="Photos needed for posting"><div class="cu-sheet">
+  <div class="cu-head"><div class="cu-icon">⚠️</div><div><div class="cu-title">Take the photos before sending</div><div class="cu-sub" id="cu-who"></div></div></div>
+  <div class="cu-list"><div><span>Photo of the whole art</span><b id="cu-t1"></b></div><div><span>Square close-ups</span><b id="cu-t2"></b></div></div>
+  <button class="cu-go" onclick="closeCU()">Take the photos now</button>
+  <button class="cu-anyway" onclick="sendAnyway()">Send without them (this art will not be posted)</button>
+</div></div>
+
+<script>
+const API='https://script.google.com/macros/s/AKfycbxx1eGsmXnE0sGOGJj-hOsrhPMm7axT2FwfBCvPzoxDEeXc0CoK_61np8TYiS33dmytWQ/exec';
+// Photos also go to the AMS (Customer Notices tab) through this app's Apps Script, which holds the AMS key.
+
+let PJ=[];
+let SO=[],PF=[],qr=null,scanning=false,camOn=false,busy=false;
+const inp=document.getElementById('order-input');
+document.addEventListener('DOMContentLoaded',()=>{inp.focus();warmUp();sR(14);});
+async function warmUp(){try{await fetch(API+'?action=ping');document.getElementById('warm-dot').className='warm-dot warm';}catch(e){}}
+
+function switchTab(t){document.querySelectorAll('.tab').forEach((e,i)=>e.classList.toggle('active',(t==='scanner'&&i===0)||(t==='history'&&i===1)));document.getElementById('page-scanner').classList.toggle('active',t==='scanner');document.getElementById('page-history').classList.toggle('active',t==='history');document.getElementById('bbar').style.display=t==='scanner'?'':'none';if(t==='scanner')inp.focus();if(t==='history')loadH();}
+
+let sTO=null;
+inp.addEventListener('input',function(){clearTimeout(sTO);if(this.value.trim().length>=4)sTO=setTimeout(()=>doLookup(),300);});
+inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(sTO);doLookup();}});
+
+function toggleCam(){camOn=!camOn;document.getElementById('camera-wrap').classList.toggle('open',camOn);document.getElementById('cam-toggle').classList.toggle('active',camOn);document.getElementById('cam-label').textContent=camOn?'Close':'Camera Scanner';if(camOn){if(!qr)qr=new Html5Qrcode('scanner-box');startC();}else stopC();}
+function startC(){if(scanning)return;scanning=true;qr.start({facingMode:'environment'},{fps:15,qrbox:(w,h)=>({width:Math.min(Math.floor(w*.85),350),height:Math.min(Math.floor(h*.35),120)}),formatsToSupport:[Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.ITF,Html5QrcodeSupportedFormats.CODABAR,Html5QrcodeSupportedFormats.QR_CODE]},onCS,()=>{}).catch(()=>{scanning=false;camOn=false;document.getElementById('camera-wrap').classList.remove('open');toast('⚠️ No camera');});}
+function stopC(){if(!scanning||!qr)return;qr.stop().then(()=>{scanning=false}).catch(()=>{scanning=false});}
+let lcs='',lct=0;function onCS(t){const id=t.trim(),n=Date.now();if(id===lcs&&n-lct<4000)return;lcs=id;lct=n;if(navigator.vibrate)navigator.vibrate(100);inp.value=id;doLookup();}
+
+async function doLookup(){
+  const id=inp.value.trim();if(!id||busy)return;
+  if(SO.find(o=>o.orderId===id)){toast('⚠️ #'+id+' exists');inp.value='';inp.focus();return;}
+  busy=true;hS();sh('sl');
+  try{const r=await fetch(API+'?action=lookup&orderId='+encodeURIComponent(id));const d=await r.json();hS();
+    if(d.found){let sz=d.size||'';if(!sz&&d.filename){const m=d.filename.match(/(\d+)\s*[x×]\s*(\d+)\s*(cm)?/i);if(m)sz=m[1]+'cm × '+m[2]+'cm';else sz=d.filename;}
+      SO.push({posting:d.posting||null,orderId:d.orderId,clientName:d.clientName,clientContact:d.clientContact||'',size:sz,servedBy:d.servedBy,source:d.source||'',batch:d.batch,isPaid:d.isPaid,balance:Number(d.balance)||0,total:Number(d.total)||0,deposit:Number(d.deposit)||0,isRedo:!!d.isRedo,redoGroupKey:d.redoGroupKey||'',redoOrderCount:Number(d.redoOrderCount)||0,redoOriginalTotal:Number(d.redoOriginalTotal)||0,needsManualReview:!!d.needsManualReview});
+      document.getElementById('sn').textContent=d.clientName;document.getElementById('sd').textContent=d.needsManualReview?'Redo needs manual check':(d.isRedo?'Redo group · Balance RM'+(Number(d.balance)||0).toFixed(2):sz+' · #'+d.orderId);sh('ss');toast(d.needsManualReview?'⚠️ Check redo total':'✅ '+d.clientName);setTimeout(()=>hi('ss'),3000);
+    }else{document.getElementById('em').textContent='#'+id+' not found';sh('se');setTimeout(()=>hi('se'),3000);}
+  }catch(e){hS();document.getElementById('em').textContent='Connection error';sh('se');}
+  busy=false;inp.value='';inp.focus();rO();
+}
+function sh(id){document.getElementById(id).classList.add('show')}
+function hi(id){document.getElementById(id).classList.remove('show')}
+function hS(){['sl','ss','se'].forEach(hi)}
+
+function rO(){
+  const s=document.getElementById('osec'),e=document.getElementById('emp'),l=document.getElementById('olist');
+  if(!SO.length){s.style.display='none';e.style.display='';uS();return;}
+  s.style.display='';e.style.display='none';document.getElementById('oc').textContent=SO.length;
+  const shownRedoGroups=new Set();
+  l.innerHTML=SO.map((o,i)=>{
+    const duplicateRedo=o.isRedo&&o.redoGroupKey&&shownRedoGroups.has(o.redoGroupKey);
+    if(o.isRedo&&o.redoGroupKey)shownRedoGroups.add(o.redoGroupKey);
+    let pt='',paymentClass='';
+    if(o.needsManualReview){pt='⚠️ Check';paymentClass='manual';}
+    else if(duplicateRedo){pt='↻ Same group';paymentClass='redo';}
+    else if(o.isPaid){pt='✅ Paid';paymentClass='paid';}
+    else if(o.isRedo){pt='↻ Group RM'+Math.round(o.balance);paymentClass='redo';}
+    else{pt='RM'+Math.round(o.balance);paymentClass='balance';}
+    const srcTag=o.source?'<span class="src-tag">'+o.source+'</span>':'';
+    const redoMeta=o.isRedo?(o.needsManualReview?'<br>⚠️ Redo: manual total check':'<br>↻ Redo group · '+o.redoOrderCount+' original order'+(o.redoOrderCount===1?'':'s')+' · Original RM'+Math.round(o.redoOriginalTotal)):'';
+    const postTag=o.posting&&o.posting.picked?'<div class="post-tag">⭐ POSTING'+(o.posting.compulsory?' · 4×8ft must':'')+' — take 3 close-ups</div>':'';
+    return '<div class="ocard"><span class="onum">'+(i+1)+'</span><div class="info"><div class="name">'+o.clientName+'</div>'+postTag+'<div class="meta">📐 '+o.size+'<br>👤 '+o.servedBy+' '+srcTag+' · #'+o.orderId+(o.clientContact?'<br>📞 '+o.clientContact:'')+redoMeta+'</div></div><div class="rcol"><span class="payment '+paymentClass+'">'+pt+'</span><button class="rmbtn" onclick="rmO(&quot;'+o.orderId+'&quot;)">✕</button></div></div>';
+  }).join('');uS();
+}
+function rmO(id){SO=SO.filter(o=>o.orderId!==id);rO();}
+
+document.getElementById('file-input').addEventListener('change',function(e){Array.from(e.target.files).forEach(f=>{const i=PF.length;PF.push(f);shrink(f).then(j=>{PJ[i]=j;uS();}).catch(()=>{});const r=new FileReader();r.onload=ev=>{const d=document.createElement('div');d.className='pitem';d.id='p-'+i;d.innerHTML='<img src="'+ev.target.result+'"><button class="del" onclick="rmP('+i+')">✕</button>';document.getElementById('pgrid').appendChild(d);};r.readAsDataURL(f);});e.target.value='';toast('📸 Added');});
+function shrink(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82));};im.onerror=no;im.src=u;});}
+function upPh(){const imgs=PJ.filter((j,i)=>j&&PF[i]),ids=SO.map(o=>String(o.orderId));if(!imgs.length||!ids.length)return;const cu=needCU()?CJ.filter(Boolean).slice(0,6):[],noPost=needCU()&&skipped;try{fetch(API,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'photos',orderIds:ids,images:imgs.slice(0,6),closeups:noPost?[]:cu,noPost:noPost})}).catch(()=>{});}catch(e){}}
+
+// ═══ CLOSE-UPS FOR POSTING (owner, 17 Nov 2026) ═══
+// The AMS picks some arts for posting. When one is scanned, 3 close-ups are
+// needed; each is cropped to a centre square here, so the post gets square photos.
+let CJ=[],skipped=false;
+const needCU=()=>SO.some(o=>o.posting&&o.posting.picked);
+const cuCount=()=>CJ.filter(Boolean).length;
+function square(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const s=Math.min(im.width,im.height),k=Math.min(1,1600/s),c=document.createElement('canvas');c.width=c.height=Math.round(s*k);c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.86));};im.onerror=no;im.src=u;});}
+// A posting art: the first square photo is the whole art (goes to the customer too), the rest are close-ups.
+let MAINSQ=-1;
+function addPostingShot(j){
+  const g=document.getElementById('cgrid'),d=document.createElement('div');d.className='pitem';
+  if(!hasMain()){const i=PF.length;PF.push(true);PJ[i]=j;MAINSQ=i;d.id='p-'+i;d.innerHTML='<img src="'+j+'"><span class="tag">Whole art</span><button class="del" onclick="rmP('+i+')">✕</button>';g.insertBefore(d,g.firstChild);}
+  else{const i=CJ.length;CJ.push(j);d.id='c-'+i;d.innerHTML='<img src="'+j+'"><span class="tag">Close-up</span><button class="del" onclick="rmC('+i+')">✕</button>';g.appendChild(d);}
+  uS();
+}
+function addNormalShot(j){const i=PF.length;PF.push(true);PJ[i]=j;const d=document.createElement('div');d.className='pitem';d.id='p-'+i;d.innerHTML='<img src="'+j+'"><button class="del" onclick="rmP('+i+')">✕</button>';document.getElementById('pgrid').appendChild(d);uS();}
+document.getElementById('file-input2').addEventListener('change',function(e){const fs=Array.from(e.target.files);e.target.value='';(async()=>{for(const f of fs){try{addPostingShot(await square(f));}catch(x){toast('⚠️ Could not read that photo');}}})();});
+function rmC(i){CJ[i]=null;const el=document.getElementById('c-'+i);if(el)el.remove();uS();}
+const hasMain=()=>PJ.some((j,i)=>j&&PF[i]);
+
+// ═══ IN-PAGE CAMERA (owner, 1 Dec 2026) ═══
+// One tap opens it; it stays open so staff take several photos in a row.
+// For a posting art the view is square and the photo is cut to that square.
+let camStream=null,camSq=false;
+const camV=()=>document.getElementById('cam-video');
+function camLabel(){
+  const st=document.getElementById('cam-step'),im=document.getElementById('cam-sample');
+  if(!camSq){st.innerHTML='Take photos<small>Tap the button for each photo, then Done</small>';im.style.display='none';return;}
+  const n=cuCount();
+  if(!hasMain()){st.innerHTML='Photo 1 of 4 · Whole art<small>Fit ALL of the art inside the yellow square, straight on</small>';im.src='samples/whole-art.jpg';}
+  else if(n<3){st.innerHTML='Photo '+(n+2)+' of 4 · Close-up '+(n+1)+'<small>Go close: diamonds fill the square, sharp and sparkling</small>';im.src='samples/close-up.jpg';}
+  else{st.innerHTML='✓ All 4 photos taken<small>Press Done, or take an extra close-up</small>';im.src='samples/close-up.jpg';}
+  im.style.display='';
+}
+async function openCam(sq){
+  camSq=sq;if(camOn)toggleCam();
+  const c=document.getElementById('cam');c.classList.toggle('sq',sq);document.getElementById('cam-thumbs').innerHTML='';
+  try{camStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}}});}
+  catch(e){toast('⚠️ Camera not available - choose from gallery');document.getElementById(sq?'file-input2':'file-input').click();return;}
+  camV().srcObject=camStream;c.classList.add('open');camLabel();
+}
+function closeCam(){document.getElementById('cam').classList.remove('open');if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null;}camV().srcObject=null;}
+function camShot(){
+  const v=camV(),w=v.videoWidth,h=v.videoHeight;if(!w||!h)return;
+  let sx=0,sy=0,sw=w,sh=h;if(camSq){const s=Math.min(w,h);sx=(w-s)/2;sy=(h-s)/2;sw=sh=s;}
+  const k=Math.min(1,1600/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);
+  c.getContext('2d').drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);const j=c.toDataURL('image/jpeg',.86);
+  const f=document.getElementById('cam-flash');f.style.opacity='.8';setTimeout(()=>f.style.opacity='0',60);if(navigator.vibrate)navigator.vibrate(40);
+  const t=document.createElement('img');t.src=j;document.getElementById('cam-thumbs').prepend(t);
+  if(camSq)addPostingShot(j);else addNormalShot(j);camLabel();
+}
+// Photos as files for the WhatsApp share: every photo taken, whole art and close-ups.
+function dataFile(j,name){const b=atob(j.split(',')[1]),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return new File([a],name,{type:'image/jpeg'});}
+function shareFiles(){const out=[];PJ.forEach((j,i)=>{if(j&&PF[i])out.push(j);});if(!(needCU()&&skipped))CJ.forEach(j=>{if(j)out.push(j);});return out.map((j,i)=>dataFile(j,'photo-'+(i+1)+'.jpg'));}
+const cuMissing=()=>needCU()&&!skipped&&(cuCount()<3||!hasMain());
+function openCU(){const p=SO.filter(o=>o.posting&&o.posting.picked);document.getElementById('cu-who').textContent=p.map(o=>'#'+o.orderId+' '+o.clientName).join(', ')+(p.length>1?' are':' is')+' picked for posting. Once it is sent to the group the art is packed - the close-ups cannot be taken later.';const t1=document.getElementById('cu-t1'),t2=document.getElementById('cu-t2');t1.textContent=hasMain()?'✓ Done':'Missing';t1.className=hasMain()?'ok':'bad';t2.textContent=cuCount()+' / 3';t2.className=cuCount()>=3?'ok':'bad';document.getElementById('cu-modal').classList.add('open');}
+function closeCU(){document.getElementById('cu-modal').classList.remove('open');}
+function sendAnyway(){skipped=true;closeCU();uS();doShare();}
+function rmP(i){PJ[i]=null;PF[i]=null;const el=document.getElementById('p-'+i);if(el)el.remove();uS();}
+
+// ═══ MESSAGE FORMAT ═══
+function bMsg(){
+  if(!SO.length)return '';
+  const units=[],redoGroups=new Map();
+  SO.forEach(o=>{
+    if(o.isRedo&&!o.needsManualReview&&o.redoGroupKey){
+      let group=redoGroups.get(o.redoGroupKey);
+      if(!group){group={orders:[],balance:o.balance,deposit:o.deposit,originalTotal:o.redoOriginalTotal};redoGroups.set(o.redoGroupKey,group);units.push({type:'redo',group:group});}
+      group.orders.push(o);
+    }else units.push({type:'order',order:o});
+  });
+  const lines=[];
+  units.forEach((unit,i)=>{
+    if(i>0)lines.push('');
+    if(unit.type==='redo'){
+      const g=unit.group,first=g.orders[0],sizes=g.orders.map(o=>o.size).filter(Boolean).join(' + ');
+      lines.push('↻ *Redo group*');
+      lines.push('━━━━━━━━━━━━━━');
+      lines.push('*'+first.clientName+'* — '+sizes);
+      lines.push('👤 '+first.servedBy+(first.source?' '+first.source:''));
+      if(first.clientContact)lines.push('📞 '+first.clientContact);
+      lines.push('Original total: RM'+g.originalTotal.toFixed(2));
+      lines.push('Deposit: RM'+g.deposit.toFixed(2));
+      lines.push('*Balance RM'+g.balance.toFixed(2)+'*');
+      lines.push('━━━━━━━━━━━━━━');
+      return;
+    }
+    const o=unit.order;
+    lines.push(o.needsManualReview?'⚠️ *Redo — Manual check required*':'✅ *Order Ready*');
+    lines.push('━━━━━━━━━━━━━━');
+    lines.push('*'+o.clientName+'* — '+o.size);
+    lines.push('👤 '+o.servedBy+(o.source?' '+o.source:''));
+    if(o.clientContact)lines.push('📞 '+o.clientContact);
+    lines.push(o.needsManualReview?'*Please check the original order total*':(o.isPaid?'*Paid*':'*Balance RM'+o.balance.toFixed(2)+'*'));
+    lines.push('━━━━━━━━━━━━━━');
+  });
+  const n=new Date();
+  lines.push('🕐 '+n.toLocaleDateString('en-MY',{day:'2-digit',month:'short'})+' '+n.toLocaleTimeString('en-MY',{hour:'2-digit',minute:'2-digit',hour12:true}));
+  return lines.join('\n');
+}
+
+function uS(){
+  const n=SO.length,hasManualReview=SO.some(o=>o.needsManualReview);
+  const cuNeeded=needCU(),missing=cuMissing(),need=[];
+  if(missing&&!hasMain())need.push('the whole art');
+  if(missing&&cuCount()<3)need.push((3-cuCount())+' close-up'+(3-cuCount()===1?'':'s'));
+  document.getElementById('csec').classList.toggle('show',cuNeeded);
+  document.getElementById('cc').textContent=cuCount()+(PJ[MAINSQ]&&PF[MAINSQ]?1:0);
+  document.getElementById('psec').style.display=cuNeeded&&!document.getElementById('pgrid').children.length?'none':'';
+  const b=document.getElementById('sbtn2');
+  b.disabled=n===0||hasManualReview;
+  b.classList.toggle('cu-wait',missing);
+  document.getElementById('shint').textContent=hasManualReview?'Redo needs manual check before sharing':missing?'⭐ Still needed for posting: '+need.join(' and '):(n?n+' order'+(n>1?'s':'')+' — share':'Scan an order');
+  document.getElementById('mprev').textContent=bMsg();
+}
+
+async function doShare(){const m=bMsg();if(!m)return;if(cuMissing()){openCU();return;}logS();upPh();let vp=shareFiles();if(navigator.share){const sd={text:m};if(vp.length&&navigator.canShare){while(vp.length>1&&!navigator.canShare({files:vp}))vp=vp.slice(0,-1);if(navigator.canShare({files:vp}))sd.files=vp;}try{await navigator.share(sd);toast('✅ Shared!');clr();return;}catch(e){if(e.name==='AbortError')return;}}window.open('https://api.whatsapp.com/send?text='+encodeURIComponent(m),'_blank');toast('Opening WA...');}
+function clr(){SO=[];PF=[];PJ=[];CJ=[];MAINSQ=-1;skipped=false;document.getElementById('pgrid').innerHTML='';document.getElementById('cgrid').innerHTML='';rO();}
+function ordersForLog(){
+  const loggedRedoGroups=new Set();
+  return SO.filter(o=>{
+    if(o.needsManualReview)return false;
+    if(o.isRedo&&o.redoGroupKey){
+      if(loggedRedoGroups.has(o.redoGroupKey))return false;
+      loggedRedoGroups.add(o.redoGroupKey);
+    }
+    return true;
+  });
+}
+async function logS(){
+  const orders=ordersForLog();if(!orders.length)return;
+  try{await fetch(API,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'logScan',orders:orders.map(o=>({orderId:o.orderId,clientName:o.clientName,clientContact:o.clientContact,size:o.size,servedBy:o.servedBy,source:o.source,isPaid:o.isPaid,isRedo:o.isRedo,balance:o.balance}))})});}catch(e){}
+}
+
+// ═══ HISTORY ═══
+function fD(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function sR(n,b){const t=new Date(),f=new Date();f.setDate(f.getDate()-(n-1));document.getElementById('hf').value=fD(f);document.getElementById('ht').value=fD(t);document.querySelectorAll('.qb').forEach(x=>x.classList.remove('active'));if(b)b.classList.add('active');else document.querySelector('.qb').classList.add('active');}
+function sRT(b){const t=fD(new Date());document.getElementById('hf').value=t;document.getElementById('ht').value=t;document.querySelectorAll('.qb').forEach(x=>x.classList.remove('active'));if(b)b.classList.add('active');}
+
+async function loadH(){
+  const from=document.getElementById('hf').value,to=document.getElementById('ht').value;if(!from||!to)return;
+  const c=document.getElementById('hcon'),e=document.getElementById('hemp');
+  c.innerHTML='<div class="hmsg"><span class="spinner"></span> Loading...</div>';e.style.display='none';
+  const sd=new Date(from),ed=new Date(to),dates=[];for(let d=new Date(ed);d>=sd;d.setDate(d.getDate()-1))dates.push(fD(d));
+  try{
+    const res=await Promise.all(dates.map(dt=>fetch(API+'?action=history&date='+dt).then(r=>r.json()).then(d=>({date:dt,orders:d.orders||[]})).catch(()=>({date:dt,orders:[]}))));
+    const grouped={};res.forEach(r=>{if(r.orders.length)grouped[r.date]=r.orders;});
+    const keys=Object.keys(grouped).sort((a,b)=>b.localeCompare(a));
+    if(!keys.length){c.innerHTML='';e.style.display='';return;}
+    let html='';
+    keys.forEach(dt=>{
+      const dd=new Date(dt+'T00:00:00');
+      html+=`<div class="hdate"><span>📅 ${dd.toLocaleDateString('en-MY',{weekday:'short',day:'2-digit',month:'short'})}</span><span style="font-size:11px;color:var(--text2)">${grouped[dt].length} orders</span></div>`;
+      grouped[dt].forEach(o=>{
+        const ip=o.paymentStatus==='Paid',isN=!!o.notifyStatus;
+        const ph=o.phone?` · 📞 <a href="tel:${o.phone}">${o.phone}</a>`:'';
+        const srcTag=o.source?` · <span class="src-tag">${o.source}</span>`:'';
+        html+=`<div class="hrow ${isN?'notified':'not-notified'}" id="hr-${o.rowIndex}"><div class="hr-top"><div class="hr-name">${o.clientName}</div><div class="hr-time">${o.scanTime}</div></div><div class="hr-meta">#${o.orderId} · 📐 ${o.size} · 👤 ${o.salesperson||'-'}${srcTag}${ph}</div><div class="hr-bot"><span class="badge2 ${ip?'paid':'bal'}">${ip?'Paid':'RM'+(parseFloat(o.balance)||0).toFixed(0)}</span><div style="display:flex;gap:4px;align-items:center"><button class="nbtn ${isN?'dn':'ny'}" id="nb2-${o.rowIndex}" onclick="tN(${o.rowIndex},${isN?'false':'true'})">${isN?'✅ Done':'⚠️ Not yet'}</button><button class="dbtn" onclick="dO(${o.rowIndex})">✕</button></div></div></div>`;
+      });
+    });c.innerHTML=html;
+  }catch(err){c.innerHTML='<div class="hmsg" style="color:#E24B4A">⚠️ Failed</div>';}
+}
+
+async function tN(ri,set){const b=document.getElementById('nb2-'+ri);if(!b)return;b.disabled=true;b.textContent='...';const st=set?'Notified':'';
+  try{await fetch(API,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'updateNotify',rowIndex:ri,status:st})});
+    const row=document.getElementById('hr-'+ri);
+    if(set){b.className='nbtn dn';b.textContent='✅ Done';b.onclick=function(){tN(ri,false)};if(row){row.classList.remove('not-notified');row.classList.add('notified');}}
+    else{b.className='nbtn ny';b.textContent='⚠️ Not yet';b.onclick=function(){tN(ri,true)};if(row){row.classList.remove('notified');row.classList.add('not-notified');}}
+    b.disabled=false;toast(set?'✅ Notified':'↩️ Unmarked');
+  }catch(e){b.disabled=false;b.textContent='Error';}}
+
+async function dO(ri){if(!confirm('Delete?'))return;const row=document.getElementById('hr-'+ri);if(row)row.style.opacity='.3';
+  try{await fetch(API,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'deleteOrder',rowIndex:ri})});if(row)row.remove();toast('🗑️ Deleted');}catch(e){if(row)row.style.opacity='1';toast('⚠️ Failed');}}
+
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
+</script>
+</body>
+</html>
