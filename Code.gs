@@ -7,6 +7,16 @@ const C = {
 };
 const SALES_COLUMN_COUNT = C.REDO + 1;
 
+// The Sales Record spreadsheet (owner, 8 Dec 2026): the script it is attached to, or - for a stand-alone copy of this
+// script (new project at script.google.com) - the one whose ID is in Project Settings -> Script Properties as SHEET_ID.
+function book_() {
+  const own = SpreadsheetApp.getActiveSpreadsheet();
+  if (own) return own;
+  const id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  if (!id) throw new Error('SHEET_ID is not set in Script Properties');
+  return SpreadsheetApp.openById(id);
+}
+
 function doGet(e) {
   const action = e.parameter.action || '';
   let result;
@@ -46,7 +56,7 @@ function fastLookup(orderId) {
   const cached = cache.get(cacheKey);
   if (cached) return JSON.parse(cached);
 
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = book_();
   const sheet = ss.getSheetByName(SALES_TAB);
   if (!sheet) return { found: false, orderId: id, error: 'Tab "' + SALES_TAB + '" not found' };
 
@@ -182,7 +192,7 @@ const LOG_COLS = 12;
 function logScan(orders) {
   if (!orders || !orders.length) return { error: 'No orders' };
 
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = book_();
   let logSheet = ss.getSheetByName(LOG_TAB);
   if (!logSheet) {
     logSheet = ss.insertSheet(LOG_TAB);
@@ -216,7 +226,7 @@ function logScan(orders) {
 function liveStatus(orderId) {
   const id = String(orderId || '').trim();
   if (!id) return '';
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SALES_TAB);
+  const sheet = book_().getSheetByName(SALES_TAB);
   if (!sheet) return '';
   const found = sheet.getRange('E:E').createTextFinder(id).matchEntireCell(true).findAll();
   if (!found || !found.length) return '';
@@ -225,7 +235,7 @@ function liveStatus(orderId) {
 
 function updateNotify(rowIndex, status) {
   if (!rowIndex) return { error: 'No rowIndex' };
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = book_();
   const logSheet = ss.getSheetByName(LOG_TAB);
   if (!logSheet) return { error: 'No ScanLog' };
 
@@ -244,7 +254,7 @@ function updateNotify(rowIndex, status) {
 
 function deleteOrder(rowIndex) {
   if (!rowIndex) return { error: 'No rowIndex' };
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = book_();
   const logSheet = ss.getSheetByName(LOG_TAB);
   if (!logSheet) return { error: 'No ScanLog' };
 
@@ -255,7 +265,7 @@ function deleteOrder(rowIndex) {
 }
 
 function getHistory(dateStr) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = book_();
   const logSheet = ss.getSheetByName(LOG_TAB);
   if (!logSheet || logSheet.getLastRow() < 2) return { orders: [], total: 0 };
 
