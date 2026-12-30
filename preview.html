@@ -129,6 +129,7 @@
   .badge2.paid{background:var(--green-bg);color:var(--green-dark)}.badge2.bal{background:var(--amber-bg);color:var(--amber-dark)}
   .hmsg{text-align:center;padding:20px;font-size:12px;color:var(--text2)}
   .src-tag{font-size:9px;font-weight:700;padding:2px 6px;border-radius:8px;background:#E8E4F0;color:#5B4A8A;white-space:nowrap}
+.ams-save{display:none;position:fixed;left:10px;right:10px;bottom:96px;z-index:60;border-radius:12px;padding:12px 14px;font-size:14px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.2);align-items:center;gap:10px}.ams-save.show{display:flex}.ams-save.ok{background:#e6f7ef;color:#085041;border:1px solid #1D9E75}.ams-save.bad{background:#FCEBEB;color:#8f1d1d;border:1px solid #E24B4A}.ams-save.wait{background:#FAEEDA;color:#854F0B;border:1px solid #EF9F27}.ams-save button{margin-left:auto;border:0;border-radius:8px;padding:9px 14px;font-size:14px;font-weight:700;background:#E24B4A;color:#fff;cursor:pointer}
 </style>
 </head>
 <body>
@@ -170,6 +171,7 @@
 </div>
 <div class="bottom-bar" id="bbar"><div class="bottom-inner"><button class="share-btn" id="sbtn2" disabled onclick="doShare()">💬 Share to WhatsApp</button><div class="share-hint" id="shint">Scan an order to start</div></div></div>
 <div class="toast" id="toast"></div>
+<div class="ams-save" id="ams-save" role="status" aria-live="polite"><span id="ams-save-text"></span><button type="button" id="ams-save-retry" hidden onclick="retryAms()">Retry</button></div>
 <!-- Photos missing for a posting art (owner approved the sample, 17 Nov 2026) -->
 <div class="cu-modal" id="cu-modal" role="dialog" aria-label="Photos needed for posting"><div class="cu-sheet">
   <div class="cu-head"><div class="cu-icon">⚠️</div><div><div class="cu-title">Take the photos before sending</div><div class="cu-sub" id="cu-who"></div></div></div>
@@ -237,9 +239,100 @@ function rO(){
 }
 function rmO(id){SO=SO.filter(o=>o.orderId!==id);rO();}
 
-document.getElementById('file-input').addEventListener('change',function(e){Array.from(e.target.files).forEach(f=>{const i=PF.length;PF.push(f);shrink(f).then(j=>{PJ[i]=j;uS();}).catch(()=>{});const r=new FileReader();r.onload=ev=>{const d=document.createElement('div');d.className='pitem';d.id='p-'+i;d.innerHTML='<img src="'+ev.target.result+'"><button class="del" onclick="rmP('+i+')">✕</button>';document.getElementById('pgrid').appendChild(d);};r.readAsDataURL(f);});e.target.value='';toast('📸 Added');});
+document.getElementById('file-input').addEventListener('change',function(e){Array.from(e.target.files).forEach(f=>{const i=PF.length;PF.push(f);PJP[i]=shrink(f);PJP[i].then(j=>{PJ[i]=j;uS();}).catch(()=>{});const r=new FileReader();r.onload=ev=>{const d=document.createElement('div');d.className='pitem';d.id='p-'+i;d.innerHTML='<img src="'+ev.target.result+'"><button class="del" onclick="rmP('+i+')">✕</button>';document.getElementById('pgrid').appendChild(d);};r.readAsDataURL(f);});e.target.value='';toast('📸 Added');});
 function shrink(f){return new Promise((ok,no)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82));};im.onerror=no;im.src=u;});}
-function upPh(){const imgs=PJ.filter((j,i)=>j&&PF[i]),ids=SO.map(o=>String(o.orderId));if(!imgs.length||!ids.length)return;const cu=needCU()?CJ.filter(Boolean).slice(0,6):[],noPost=needCU()&&skipped;try{fetch(API,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'photos',orderIds:ids,images:imgs.slice(0,6),closeups:noPost?[]:cu,noPost:noPost})}).catch(()=>{});}catch(e){}}
+// ═══ AMS PHOTO SAVE: wait for compression, retry, confirm or warn (owner, 30 Dec 2026) ═══
+// Before: upPh() sent PJ as it was. If shrink() had not finished, PJ[i] was still empty, so nothing
+// was uploaded and nobody was told. It used mode:'no-cors', so the answer could not be read, and a
+// failure was swallowed. Now the photos and orders are copied when Share is pressed (the page is
+// cleared after the WhatsApp share), compression is awaited, the upload is retried, and staff see
+// "✅ Photo saved to AMS" or "⚠️ Photo NOT saved to AMS - tap Retry". The WhatsApp share is unchanged.
+let PJP=[],CJP=[],amsJobs=[],amsSeq=0;
+const AMS_TRIES=3, AMS_WAIT=[1500,4000], AMS_PENDING='ptScanAmsPending';
+function amsTimeout(p,ms){return Promise.race([Promise.resolve(p),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),ms))]);}
+function amsSleep(ms){return new Promise(r=>setTimeout(r,ms));}
+// Copy what this share must send, before clr() empties the page.
+function amsCapture(){
+  const ids=SO.map(o=>String(o.orderId)),photos=[];
+  PF.forEach((f,i)=>{if(!f)return;photos.push({data:typeof PJ[i]==='string'?PJ[i]:null,file:(typeof Blob!=='undefined'&&f instanceof Blob)?f:null,promise:PJP[i]||null});});
+  const closeups=[];
+  if(needCU()&&!skipped)CJ.forEach((j,i)=>{if(j)closeups.push({data:j,promise:null});else if(CJP[i])closeups.push({data:null,promise:CJP[i]});});
+  return {n:++amsSeq,ids,photos,closeups,noPost:needCU()&&!!skipped,payload:null,state:'saving',error:''};
+}
+async function amsResolve(p,again){
+  if(typeof p.data==='string'&&p.data)return p.data;
+  if(p.promise){try{const j=await amsTimeout(p.promise,30000);if(typeof j==='string'&&j)return j;}catch(e){}}
+  if(p.file&&again){try{const j=await amsTimeout(again(p.file),30000);if(typeof j==='string'&&j)return j;}catch(e){}}
+  return null;
+}
+async function amsBuild(job){
+  const imgs=[];let lost=0;
+  for(const p of job.photos){const j=await amsResolve(p,shrink);if(j)imgs.push(j);else lost++;}
+  if(!imgs.length)throw new Error('photo not ready');
+  if(lost)throw new Error(lost+' photo(s) could not be prepared');
+  const cu=[];for(const c of job.closeups){const j=await amsResolve(c,square);if(j)cu.push(j);}
+  return {action:'photos',orderIds:job.ids,images:imgs.slice(0,6),closeups:cu.slice(0,6),noPost:job.noPost};
+}
+async function amsPost(payload){
+  const ctrl=typeof AbortController!=='undefined'?new AbortController():null,t=ctrl?setTimeout(()=>ctrl.abort(),60000):null;
+  try{
+    // Readable answer (CORS): Apps Script and its redirect both send Access-Control-Allow-Origin: *.
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(payload),signal:ctrl?ctrl.signal:undefined});
+    const txt=await r.text();let d=null;try{d=JSON.parse(txt);}catch(e){}
+    if(!d)throw new Error('AMS answer unreadable ('+r.status+')');
+    if(d.ok!==true)throw new Error(d.error||'AMS did not save the photo');
+    return d;
+  }finally{if(t)clearTimeout(t);}
+}
+function amsPendingRead(){try{return JSON.parse(localStorage.getItem(AMS_PENDING)||'[]')||[];}catch(e){return [];}}
+function amsPendingWrite(list){try{if(list.length)localStorage.setItem(AMS_PENDING,JSON.stringify(list.slice(-5)));else localStorage.removeItem(AMS_PENDING);}catch(e){}}
+function amsPendingSave(job){if(!job.payload)return;const l=amsPendingRead().filter(x=>x.n!==job.n||x.at!==job.at);l.push({n:job.n,at:job.at,payload:job.payload});amsPendingWrite(l);}
+function amsPendingDrop(job){amsPendingWrite(amsPendingRead().filter(x=>!(x.n===job.n&&x.at===job.at)));}
+async function amsRun(job){
+  job.state='saving';job.error='';amsShow();
+  try{
+    if(!job.payload)job.payload=await amsBuild(job);
+    job.at=job.at||Date.now();amsPendingSave(job);
+    let last=null;
+    for(let k=0;k<AMS_TRIES;k++){
+      if(k)await amsSleep(AMS_WAIT[k-1]||4000);
+      try{await amsPost(job.payload);job.state='saved';amsPendingDrop(job);amsShow();return true;}
+      catch(e){last=e;}
+    }
+    throw last||new Error('upload failed');
+  }catch(e){job.state='failed';job.error=(e&&e.message)||String(e);amsShow();return false;}
+}
+function upPh(){
+  const job=amsCapture();
+  if(!job.ids.length||!job.photos.length)return; // no order, or no photo taken: nothing to save (as before)
+  amsJobs.push(job);amsRun(job);
+}
+async function retryAms(){
+  const failed=amsJobs.filter(j=>j.state==='failed');
+  for(const j of failed)await amsRun(j);
+}
+function amsShow(){
+  const box=document.getElementById('ams-save');if(!box)return;
+  const txt=document.getElementById('ams-save-text'),btn=document.getElementById('ams-save-retry');
+  const failed=amsJobs.filter(j=>j.state==='failed'),saving=amsJobs.filter(j=>j.state==='saving');
+  clearTimeout(amsShow.t);
+  box.className='ams-save';btn.hidden=true;
+  if(failed.length){
+    const ids=[...new Set(failed.flatMap(j=>j.ids))].map(x=>'#'+x).join(' ');
+    box.classList.add('show','bad');txt.textContent='⚠️ Photo NOT saved to AMS - tap Retry'+(ids?' ('+ids+')':'');btn.hidden=false;
+  }else if(saving.length){
+    box.classList.add('show','wait');txt.textContent='⏳ Saving photo to AMS…';
+  }else if(amsJobs.length){
+    box.classList.add('show','ok');txt.textContent='✅ Photo saved to AMS';
+    amsShow.t=setTimeout(()=>{if(!amsJobs.some(j=>j.state!=='saved')){box.className='ams-save';amsJobs=[];}},10000);
+  }
+}
+// A photo whose upload never finished (page closed or reloaded) is tried again when the app opens.
+function amsResume(){
+  const l=amsPendingRead();if(!l.length)return;
+  l.forEach(x=>{const job={n:x.n,at:x.at,ids:(x.payload&&x.payload.orderIds)||[],photos:[],closeups:[],noPost:false,payload:x.payload,state:'saving',error:''};amsJobs.push(job);amsRun(job);});
+}
+window.addEventListener('load',()=>setTimeout(amsResume,1500));
 
 // ═══ CLOSE-UPS FOR POSTING (owner, 17 Nov 2026) ═══
 // The AMS picks some arts for posting. When one is scanned, 3 close-ups are
@@ -258,7 +351,7 @@ function addPostingShot(j){
 }
 function addNormalShot(j){const i=PF.length;PF.push(true);PJ[i]=j;const d=document.createElement('div');d.className='pitem';d.id='p-'+i;d.innerHTML='<img src="'+j+'"><button class="del" onclick="rmP('+i+')">✕</button>';document.getElementById('pgrid').appendChild(d);uS();}
 document.getElementById('file-input2').addEventListener('change',function(e){const fs=Array.from(e.target.files);e.target.value='';(async()=>{for(const f of fs){try{addPostingShot(await square(f));}catch(x){toast('⚠️ Could not read that photo');}}})();});
-function rmC(i){CJ[i]=null;const el=document.getElementById('c-'+i);if(el)el.remove();uS();}
+function rmC(i){CJ[i]=null;CJP[i]=null;const el=document.getElementById('c-'+i);if(el)el.remove();uS();}
 const hasMain=()=>PJ.some((j,i)=>j&&PF[i]);
 
 // ═══ IN-PAGE CAMERA (owner, 1 Dec 2026) ═══
